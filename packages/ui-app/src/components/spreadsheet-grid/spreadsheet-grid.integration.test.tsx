@@ -242,6 +242,90 @@ describe('選択・キー操作・右クリック・元に戻すをアプリと�
   });
 });
 
+/* 列の出し入れ（アプリが「その他の項目」などで列を隠す）で、消えた列を指したまま描いて落ちていた */
+describe('外から列が増減・並べ替えされたとき', () => {
+  function setup() {
+    const onSelectionChange = vi.fn();
+    const rows = makeRows();
+    const view = (cols: SpreadsheetColumn<Item>[], rs = rows) => (
+      <SpreadsheetGrid<Item>
+        aria-label="明細"
+        columns={cols}
+        rows={rs}
+        onRowsChange={() => {}}
+        getRowId={(r) => r.id}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+    const { rerender } = render(view(columns));
+    const last = () => onSelectionChange.mock.calls.at(-1)![0] as SpreadsheetSelection | null;
+    const active = () => last()?.active;
+    const show = (cols: SpreadsheetColumn<Item>[], rs = rows) => rerender(view(cols, rs));
+    return { user: userEvent.setup(), rows, last, active, show };
+  }
+  type User = ReturnType<typeof userEvent.setup>;
+
+  it.each<[string, (user: User) => Promise<void>, string]>([
+    ['備考のセル', (user) => user.click(getCell('月額')), 'qty'],
+    ['行番号で行ごと', (user) => user.click(screen.getByRole('rowheader', { name: '2' })), 'item'],
+    [
+      '品目から備考までの範囲',
+      async (user) => {
+        await user.click(getCell('保守'));
+        await user.keyboard('{Shift>}{ArrowRight}{ArrowRight}{/Shift}');
+      },
+      'qty',
+    ],
+  ])('%sを選んだまま備考の列を外しても落ちず、残った列を選ぶ', async (_, select, columnKey) => {
+    const { user, active, show } = setup();
+    await select(user);
+    show(columns.slice(0, 2));
+    expect(active()).toEqual({ rowIndex: 1, columnKey });
+  });
+
+  it('行番号で選んだ行は、列を外しても行ごと選んだまま', async () => {
+    const { user, show } = setup();
+    await user.click(screen.getByRole('rowheader', { name: '2' }));
+    show(columns.slice(0, 2));
+    expect(screen.getByRole('rowheader', { name: '2' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('前の列を外しても並べ替えても、選んでいた列を key で追いかける', async () => {
+    const { user, active, show } = setup();
+    await user.click(getCell('月額'));
+    show(columns.slice(1));
+    expect(active()).toEqual({ rowIndex: 1, columnKey: 'note' });
+    show([...columns].reverse());
+    expect(active()).toEqual({ rowIndex: 1, columnKey: 'note' });
+  });
+
+  it('外した列を編集中なら編集をやめ、矢印キーで続けて動ける', async () => {
+    const { user, active, show } = setup();
+    await user.dblClick(getCell('月額'));
+    expect(screen.getByDisplayValue('月額')).toBeInTheDocument();
+    // 入力欄から離れずに列が消えた（ボタンを押してもフォーカスが移らないブラウザがある）
+    show(columns.slice(0, 2));
+    await user.keyboard('{ArrowUp}');
+    expect(active()).toEqual({ rowIndex: 0, columnKey: 'qty' });
+  });
+
+  it('行と列が同時に減っても、今あるセルを選ぶ', async () => {
+    const { user, rows, active, show } = setup();
+    await user.click(getCell('月額'));
+    show(columns.slice(0, 2), rows.slice(0, 1));
+    expect(active()).toEqual({ rowIndex: 0, columnKey: 'qty' });
+    await user.keyboard('{ArrowLeft}');
+    expect(active()).toEqual({ rowIndex: 0, columnKey: 'item' });
+  });
+
+  it('列が 1 つも無くなったら選択を外す', async () => {
+    const { user, last, show } = setup();
+    await user.click(getCell('月額'));
+    show([]);
+    expect(last()).toBeNull();
+  });
+});
+
 describe('Excel と同じ操作', () => {
   it('編集中の Ctrl+Enter で範囲の入力できるセルすべてに入る', async () => {
     const user = userEvent.setup();
