@@ -1471,14 +1471,15 @@ function SpreadsheetGridInner<Row extends object>(
     const a = anchor ?? active;
     const va = vOf(a.r);
     const vb = vOf(active.r);
-    if (va < 0 || vb < 0) return null;
+    // 外から列が減った直後（下で列を追いかける前の 1 回の描画）は、無い列を指しているので選択なしとして描く
+    if (va < 0 || vb < 0 || Math.max(a.c, active.c) >= columns.length) return null;
     return {
       top: Math.min(va, vb),
       bottom: Math.max(va, vb),
       left: Math.min(a.c, active.c),
       right: Math.max(a.c, active.c),
     };
-  }, [active, anchor, vpos]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, anchor, vpos, columns.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isMultiCell =
     !!selectionRect &&
@@ -1574,19 +1575,45 @@ function SpreadsheetGridInner<Row extends object>(
     }
   }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 外から列が増減・並べ替えされたら、選んでいた列を key で追いかける（行の ID と同じ）。
+  // 消えた列なら近い列へ移し、その列の編集はやめる（編集のまま残るとキー操作が効かなくなる）
+  const prevColumnsRef = React.useRef(columns);
+  React.useLayoutEffect(() => {
+    const prev = prevColumnsRef.current;
+    prevColumnsRef.current = columns;
+    if (prev === columns) return;
+    const follow = (c: number) => columns.findIndex((column) => column.key === prev[c]?.key);
+    const remap = (pos: CellPos | null): CellPos | null => {
+      if (!pos || columns.length === 0) return null;
+      const nc = follow(pos.c);
+      if (nc < 0) return { r: pos.r, c: Math.min(pos.c, columns.length - 1), t: 0 };
+      return nc === pos.c ? pos : { ...pos, c: nc };
+    };
+    setActive(remap);
+    setAnchor(remap);
+    const ed = editingRef.current;
+    if (ed) {
+      const nc = follow(ed.c);
+      if (nc < 0) setEditing(null);
+      else if (nc !== ed.c) setEditing({ ...ed, c: nc });
+    }
+  }, [columns]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // 選んでいる行が畳まれて見えなくなったら、見えている親へ移す
   React.useEffect(() => {
     if (!active) return;
     if (active.r < rows.length && vOf(active.r) >= 0) return;
     let r = Math.min(active.r, rows.length - 1);
     while (tree && r >= 0 && vOf(r) < 0) r = tree.parent[r];
-    if (r < 0) {
+    if (r < 0 || columns.length === 0) {
       setActive(null);
       setAnchor(null);
       return;
     }
-    setActive({ r, c: active.c, t: 0 });
-    setAnchor({ r, c: active.c, t: 0 });
+    // 列も同時に減ったときは、上で追いかけた列をこの古い位置で上書きしないよう、今ある列に収める
+    const c = Math.min(active.c, columns.length - 1);
+    setActive({ r, c, t: 0 });
+    setAnchor({ r, c, t: 0 });
   }, [active, vpos, rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const applyChange = (next: Row[]) => {
