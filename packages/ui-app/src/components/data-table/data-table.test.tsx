@@ -27,6 +27,13 @@ const sortableColumns: ColumnDef<TestData, unknown>[] = [
   { accessorKey: 'status', header: 'Status', enableSorting: true },
 ];
 
+/** 本体の行の 1 列目の文字（見出しの行を除く） */
+const firstCells = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0]?.textContent);
+
 describe('DataTable', () => {
   it('renders data rows', () => {
     render(
@@ -194,6 +201,56 @@ describe('DataTable', () => {
       .filter((_, i) => i % 2 === 0)
       .map((c) => c.textContent);
     expect(names).toEqual(['Alice', 'Bob', 'Charlie']);
+  });
+
+  it('does not render sort buttons when sorting is disabled', () => {
+    render(<DataTable columns={columns} data={testData.slice(0, 3)} aria-label="Test table" />);
+    expect(screen.queryByRole('button', { name: /Sort by/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Name' })).not.toHaveAttribute('aria-sort');
+  });
+
+  it('sorts ascending, then descending, then back to the original order', async () => {
+    const user = userEvent.setup();
+    const data = [
+      { id: 1, name: 'Charlie', status: 'Active' },
+      { id: 2, name: 'Alice', status: 'Inactive' },
+      { id: 3, name: 'Bob', status: 'Active' },
+    ];
+    const { container } = render(
+      <DataTable columns={columns} data={data} enableSorting aria-label="Test table" />,
+    );
+    const header = screen.getByRole('columnheader', { name: /Name/ });
+    const sortByName = () => user.click(screen.getByRole('button', { name: 'Sort by Name' }));
+
+    await sortByName();
+    expect(firstCells()).toEqual(['Alice', 'Bob', 'Charlie']);
+    expect(header).toHaveAttribute('aria-sort', 'ascending');
+    expect(await axe(container)).toHaveNoViolations();
+    await sortByName();
+    expect(firstCells()).toEqual(['Charlie', 'Bob', 'Alice']);
+    expect(header).toHaveAttribute('aria-sort', 'descending');
+    await sortByName();
+    expect(firstCells()).toEqual(['Charlie', 'Alice', 'Bob']);
+    expect(header).not.toHaveAttribute('aria-sort');
+  });
+
+  it('compares numbers inside text by value and ignores case, even with few rows', async () => {
+    const user = userEvent.setup();
+    const data = ['item 10', 'Item 9', 'item 1'].map((name, i) => ({ id: i, name, status: '' }));
+    render(<DataTable columns={columns} data={data} enableSorting aria-label="Test table" />);
+    await user.click(screen.getByRole('button', { name: 'Sort by Name' }));
+    expect(firstCells()).toEqual(['item 1', 'Item 9', 'item 10']);
+  });
+
+  it('sorts number columns ascending first', async () => {
+    const user = userEvent.setup();
+    const amountColumns: ColumnDef<{ amount: number }, unknown>[] = [
+      { accessorKey: 'amount', header: 'Amount' },
+    ];
+    const data = [{ amount: 10 }, { amount: 9 }, { amount: 100 }];
+    render(<DataTable columns={amountColumns} data={data} enableSorting aria-label="Test table" />);
+    await user.click(screen.getByRole('button', { name: 'Sort by Amount' }));
+    expect(firstCells()).toEqual(['9', '10', '100']);
   });
 
   it('changes page size', async () => {

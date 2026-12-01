@@ -6,11 +6,11 @@ import {
   getPaginationRowModel,
   flexRender,
   type ColumnDef,
+  type Row,
   type SortingState,
   type RowSelectionState,
   type VisibilityState,
 } from '@tanstack/react-table';
-import { ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import {
   Table,
@@ -21,6 +21,7 @@ import {
   TableCell,
 } from '@/components/table';
 import { Checkbox } from '@/components/checkbox';
+import { SortIcon } from './data-table-column-header';
 import { DataTablePagination } from './data-table-pagination';
 import { DataTableToolbar } from './data-table-toolbar';
 import { DataTableCardView } from './data-table-card-view';
@@ -62,6 +63,21 @@ export interface DataTableProps<TData> {
    */
   renderCard?: (row: TData, index: number) => React.ReactNode;
 }
+
+// 並べ替えの既定の比べ方。数は大きさで、文字は利用者の言語の辞書の順で比べる（中の数字は数の大きさ・
+// 日本語の環境ではひらがなとカタカナは同じ扱い）。TanStack の既定（'auto'）は 11 行目以降の値で比べ方を
+// 決めるため、行が 10 行以下だと '10' が '9' より前に来るなど、行数で並び方が変わる。
+let collator: Intl.Collator | undefined;
+function compareCells<TData>(a: Row<TData>, b: Row<TData>, columnId: string): number {
+  const x = a.getValue(columnId);
+  const y = b.getValue(columnId);
+  if (typeof x === 'number' && typeof y === 'number') return x - y;
+  collator ??= new Intl.Collator(undefined, { numeric: true });
+  return collator.compare(String(x ?? ''), String(y ?? ''));
+}
+
+const ariaSortOf = (sorted: false | 'asc' | 'desc') =>
+  sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined;
 
 export function DataTable<TData>({
   columns,
@@ -152,6 +168,12 @@ export function DataTable<TData>({
       getPaginationRowModel: getPaginationRowModel(),
     }),
     enableRowSelection,
+    // 並べ替えを有効にしていない表は、見出しを押せない（渡さないと押せるのに並ばない）
+    enableSorting,
+    // 見出しは、どの列も 1 回目で昇順・2 回目で降順・3 回目で元の順（TanStack の既定では数の列だけ降順から）。
+    // 列で比べ方・向きを決めてあれば、そちらを使う
+    sortDescFirst: false,
+    defaultColumn: { sortingFn: compareCells },
     initialState: { pagination: { pageSize } },
   });
 
@@ -226,7 +248,7 @@ export function DataTable<TData>({
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id} ref={headerRowRef}>
                 {headerGroup.headers.map((header, colIndex) => (
-                  <TableHead key={header.id} className={cn(gridCellClass, stickyHeadClass(colIndex))} style={getCellStyle(header, colIndex)}>
+                  <TableHead key={header.id} className={cn(gridCellClass, stickyHeadClass(colIndex))} style={getCellStyle(header, colIndex)} aria-sort={ariaSortOf(header.column.getIsSorted())}>
                     {header.isPlaceholder ? null : header.column.getCanSort() ? (
                       <button
                         className="flex items-center gap-1 -ml-2 px-2 py-1 rounded-md hover:bg-[var(--color-surface-muted)] transition-colors duration-fast touch:min-h-[--touch-target-min]"
@@ -237,12 +259,7 @@ export function DataTable<TData>({
                           header.column.columnDef.header,
                           header.getContext(),
                         )}
-                        <ChevronsUpDown
-                          className={cn(
-                            'h-3.5 w-3.5 shrink-0',
-                            header.column.getIsSorted() ? 'opacity-100' : 'opacity-30',
-                          )}
-                        />
+                        <SortIcon sorted={header.column.getIsSorted()} />
                       </button>
                     ) : (
                       flexRender(

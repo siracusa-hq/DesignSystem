@@ -1,7 +1,21 @@
 import * as React from 'react';
 import type { Column } from '@tanstack/react-table';
-import { ChevronsUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
+
+/** 並べ替えの印（DataTable の見出しと共通）。並べていない列は ⇅ を薄く、昇順は ↑、降順は ↓ */
+export function SortIcon({ sorted }: { sorted: false | 'asc' | 'desc' }) {
+  const Icon = sorted === 'asc' ? ArrowUp : sorted === 'desc' ? ArrowDown : ChevronsUpDown;
+  return (
+    <Icon
+      aria-hidden="true"
+      className={cn(
+        'h-3.5 w-3.5 shrink-0 transition-opacity',
+        sorted ? 'opacity-100' : 'opacity-30',
+      )}
+    />
+  );
+}
 
 interface DataTableColumnHeaderProps<TData, TValue>
   extends React.HTMLAttributes<HTMLDivElement> {
@@ -30,12 +44,7 @@ export function DataTableColumnHeader<TData, TValue>({
       aria-label={`Sort by ${title}`}
     >
       {title}
-      <ChevronsUpDown
-        className={cn(
-          'h-3.5 w-3.5 shrink-0 transition-opacity',
-          sorted ? 'opacity-100' : 'opacity-30',
-        )}
-      />
+      <SortIcon sorted={sorted} />
       {sorted === 'asc' && (
         <span className="sr-only">sorted ascending</span>
       )}
