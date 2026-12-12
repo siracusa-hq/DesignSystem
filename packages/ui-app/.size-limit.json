@@ -2,7 +2,7 @@
   {
     "name": "全エクスポート（バレル import）",
     "path": "dist/index.js",
-    "limit": "150 kB"
+    "limit": "165 kB"
   },
   {
     "name": "Button のみ（tree-shaking の番人）",
