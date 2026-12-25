@@ -119,11 +119,11 @@ let expiry: ReturnType<typeof setTimeout> | undefined;
 const pendingStore = {
   read(currentEmail: string): string | undefined {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null');
-      const left = saved?.from === currentEmail && saved.to ? saved.until - Date.now() : 0;
-      if (left > 0) {
+      const { from, to, until } = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? '{}');
+      const left = typeof until === 'number' ? until - Date.now() : 0;
+      if (from === currentEmail && typeof to === 'string' && to && left > 0) {
         pendingStore.clearAfter(left);
-        return String(saved.to);
+        return to;
       }
     } catch {
       // 読めない控えは、下で消す
@@ -326,7 +326,7 @@ function Flow({
           <AlertDescription className="space-y-1 opacity-100">
             <p className="font-medium">変更できたかを確かめられませんでした。</p>
             <p>新しいアドレスでログインし直してください。</p>
-            <p>入れなければ、前のアドレスのままです。</p>
+            <p>入れなければ前のアドレスでお試しください。</p>
           </AlertDescription>
         </Alert>
         {failed}

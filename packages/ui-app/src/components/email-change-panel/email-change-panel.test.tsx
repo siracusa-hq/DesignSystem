@@ -152,7 +152,10 @@ describe('EmailChangePanel', () => {
   it.each([
     ['10 分を過ぎた', { from: CURRENT, to: NEW, until: Date.now() }],
     ['ほかの人のもの', { from: 'betsunohito@example.com', to: NEW, until: Date.now() + 60_000 }],
-    ['形が違う', { from: CURRENT, until: Date.now() + 60_000 }],
+    ['アドレスが無い', { from: CURRENT, until: Date.now() + 60_000 }],
+    ['アドレスが文字でない', { from: CURRENT, to: { a: NEW }, until: Date.now() + 60_000 }],
+    ['期限が数でない', { from: CURRENT, to: NEW, until: String(Date.now() + 60_000) }],
+    ['控えの形でない', null],
   ])('使えなくなった控えは、開いたときに消す: %s', (_name, saved) => {
     sessionStorage.setItem('email-change-panel', JSON.stringify(saved));
     setup();
