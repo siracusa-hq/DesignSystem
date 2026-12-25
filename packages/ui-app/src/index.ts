@@ -531,6 +531,13 @@ export {
   type AuthVisualLogosProps,
   type AuthVisualStatProps,
 } from './components/auth-layout';
+export {
+  EmailChangePanel,
+  type EmailChangePanelProps,
+  type EmailChangeFailure,
+  type EmailChangeRequestResult,
+  type EmailChangeConfirmResult,
+} from './components/email-change-panel';
 
 // PWA Components
 export {
