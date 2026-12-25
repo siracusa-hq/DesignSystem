@@ -326,7 +326,7 @@ function Flow({
           <AlertDescription className="space-y-1 opacity-100">
             <p className="font-medium">変更できたかを確かめられませんでした。</p>
             <p>新しいアドレスでログインし直してください。</p>
-            <p>入れなければ、前のアドレスでお試しください。</p>
+            <p>入れなければ、前のアドレスのままです。</p>
           </AlertDescription>
         </Alert>
         {failed}
