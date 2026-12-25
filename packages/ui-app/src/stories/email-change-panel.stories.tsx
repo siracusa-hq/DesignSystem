@@ -7,7 +7,7 @@ const wait = () => new Promise((resolve) => setTimeout(resolve, 600));
 /**
  * 本人がログイン用のメールアドレスを変更する画面。ログイン画面と同じ見た目になるよう、`AuthLayoutCentered` の中に置く。
  *
- * 見本では、確認コードは `123456`。今と同じアドレスは断る。
+ * 見本では、確認コードは `123456`。今と同じアドレスは断る。`000000` は、変わったかどうかが分からないときの見本。
  */
 const meta: Meta<typeof EmailChangePanel> = {
   title: 'Form/EmailChangePanel',
@@ -35,6 +35,7 @@ const meta: Meta<typeof EmailChangePanel> = {
     },
     confirmCode: async (code) => {
       await wait();
+      if (code === '000000') return { ok: false, reason: 'unknown_result' };
       return code === '123456'
         ? { ok: true, email: 'atarashii@example.com', logoutHref: '#logout' }
         : { ok: false, reason: 'mismatch', remainingAttempts: 4 };
