@@ -120,7 +120,7 @@ const pendingStore = {
   read(currentEmail: string): string | undefined {
     try {
       const { from, to, until } = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? '{}');
-      const left = typeof until === 'number' ? until - Date.now() : 0;
+      const left = Number.isFinite(until) ? until - Date.now() : 0;
       if (from === currentEmail && typeof to === 'string' && to && left > 0) {
         pendingStore.clearAfter(left);
         return to;
